@@ -78,7 +78,7 @@ input[type=range]{width:90px;accent-color:#b4e65a}
 #go,.panel button{font-family:'Silkscreen',monospace;font-size:26px;background:#f5a46a;color:#0d0b1a;border:4px solid #0d0b1a;box-shadow:5px 5px 0 #0d0b1a;padding:10px 28px;cursor:pointer}
 #go:active,.panel button:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #0d0b1a}
 #drop{position:fixed;inset:12px;border:4px dashed #b4e65a;display:none;align-items:center;justify-content:center;font-family:'Silkscreen',monospace;font-size:28px;background:rgba(13,11,26,.6);pointer-events:none}
-@media(max-width:600px){#logo{font-size:18px}#song{max-width:30vw;font-size:12px}#score{font-size:26px}#nitro{width:110px}#keys{display:none}#spd{font-size:24px}#pop{font-size:32px}.btn,#bar button,.grp{font-size:12px}}
+@media(max-width:600px){#modeSel button{padding:10px 8px;font-size:13px}#logo{font-size:18px}#song{max-width:30vw;font-size:12px}#score{font-size:26px}#nitro{width:110px}#keys{display:none}#spd{font-size:24px}#pop{font-size:32px}.btn,#bar button,.grp{font-size:12px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
@@ -109,6 +109,7 @@ input[type=range]{width:90px;accent-color:#b4e65a}
     <button id="bRes">Pikseli: 180p</button>
     <button id="bCam">Kamera: iza</button>
     <button id="bRaw">Filter: ON</button>
+    <button id="bTrip">Trip: Jako</button>
     <button id="bDens">Promet: Normalno</button>
     <button id="bTurbo">Turbo ∞: OFF</button>
     <span class="grp">SPLOINK <input id="spl" type="range" min="0" max="2.5" step="0.1" value="1.2"></span>
@@ -126,10 +127,10 @@ input[type=range]{width:90px;accent-color:#b4e65a}
 
 <div id="start">
   <h1>ZAZA<span>CAR</span></h1>
-  <div id="modeSel" role="group" aria-label="Način igre"><button data-m="hwy" class="on">🛣 AUTOCESTA</button><button data-m="drift">🌀 DRIFT</button></div>
+  <div id="modeSel" role="group" aria-label="Način igre"><button data-m="hwy" class="on">🛣 AUTOCESTA</button><button data-m="drift">🌀 DRIFT</button><button data-m="trip">🍄 TRIP</button></div>
   <p id="modeDesc"></p>
   <button id="go">▶ VOZI</button>
-  <p style="font-size:13px;opacity:.8"><span id="modeKeys"></span><br>🎵 Ubaci svoj mp3 pa se auto pumpa u ritmu basa. Bez pjesme ide po metronomu. Tipke 1 / 2 biraju način.</p>
+  <p style="font-size:13px;opacity:.8"><span id="modeKeys"></span><br>🎵 Ubaci svoj mp3 pa se auto pumpa u ritmu basa. Bez pjesme ide po metronomu. Tipke 1 / 2 / 3 biraju način.</p>
 </div>
 <div id="over" class="panel" hidden>
   <h2 id="oTitle">BONK!</h2>
@@ -141,7 +142,7 @@ input[type=range]{width:90px;accent-color:#b4e65a}
 </div>
 <div id="pause" class="panel" hidden>
   <h2 style="color:#b4e65a">PAUZA</h2>
-  <button id="resume">▶ NASTAVI</button>
+  <div class="row2"><button id="resume">▶ NASTAVI</button><button id="pMenu" class="sec">≡ IZBORNIK</button></div>
 </div>
 <div id="help" class="panel" hidden>
   <div class="card">
@@ -157,6 +158,7 @@ input[type=range]{width:90px;accent-color:#b4e65a}
       <tr><td><kbd>Esc</kbd></td><td>pauza</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>start / ponovo</td></tr>
       <tr><td><kbd>P</kbd> <kbd>R</kbd> <kbd>C</kbd> <kbd>F</kbd></td><td>paleta · pikseli · kamera · pixel filter</td></tr>
+      <tr><td><kbd>V</kbd></td><td>trip vizuali: OFF · Blago · Jako (nebo i tlo se tope u ritmu)</td></tr>
       <tr><td><kbd>H</kbd> / <kbd>?</kbd></td><td>ovaj prozor</td></tr>
     </table>
     <h3>PC · drift</h3>
@@ -167,6 +169,12 @@ input[type=range]{width:90px;accent-color:#b4e65a}
       <tr><td><kbd>Space</kbd></td><td>ručna: stražnji kotači gube grip, auto ulazi u drift</td></tr>
       <tr><td>kontra (suprotna strana)</td><td>drži drift i ispravlja auto; predugo u zavoj = spin</td></tr>
       <tr><td><kbd>C</kbd></td><td>kamera: odozgo · oko auta · iza</td></tr>
+    </table>
+    <h3>🍄 Trip</h3>
+    <table>
+      <tr><td>samo gledaj</td><td>auto vozi sam, nema sudara ni bodova; kamera se mijenja svakih 8 taktova</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>uzmi volan kad hoćeš, pusti i autopilot nastavlja</td></tr>
+      <tr><td>DROP u pjesmi</td><td>skok u warp</td></tr>
     </table>
     <h3>Mobitel</h3>
     <table>
@@ -211,9 +219,12 @@ const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:false, powerPreference:'high-performance' });
 renderer.setPixelRatio(1);
 const RES = [144, 180, 240, 360];
-let resIdx = 1, W = 320, H = 180;
+let resIdx = 3, W = 320, H = 180;
+try { const v = localStorage.getItem('zaza-res'); if (v !== null) resIdx = clamp(+v|0, 0, RES.length-1); } catch(e){}
 const rt = new THREE.WebGLRenderTarget(W, H, { type:THREE.HalfFloatType, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter });
 rt.depthTexture = new THREE.DepthTexture(W, H);
+// trip field: a scalar "ramp position" per pixel, ping-ponged so it can feed back into itself
+const tripRT = [0, 1].map(() => new THREE.WebGLRenderTarget(W, H, { type:THREE.HalfFloatType, minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter, depthBuffer:false }));
 
 const NEAR = 0.3, FAR = 600;
 const camera = new THREE.PerspectiveCamera(50, 16/9, NEAR, FAR);
@@ -223,25 +234,31 @@ const postMat = new THREE.ShaderMaterial({
   uniforms: {
     tColor:{value:rt.texture}, tDepth:{value:rt.depthTexture}, uRes:{value:new THREE.Vector2(W,H)},
     uNear:{value:NEAR}, uFar:{value:FAR}, uPal:{value:Array.from({length:32},()=>new THREE.Vector3())},
-    uPalN:{value:32}, uDither:{value:0.02}, uRaw:{value:0}
+    uPalN:{value:32}, uDither:{value:0.02}, uRaw:{value:0}, uWob:{value:0}, uT:{value:0}
   },
   vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
   fragmentShader:`
-  uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear,uFar,uDither,uRaw;
+  uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear,uFar,uDither,uRaw,uWob,uT;
   uniform vec3 uPal[32]; uniform int uPalN; varying vec2 vUv;
   float lin(float d){ float z=d*2.0-1.0; return (2.0*uNear*uFar)/(uFar+uNear-z*(uFar-uNear)); }
   vec3 toSRGB(vec3 c){ c=max(c,0.0); return mix(c*12.92, 1.055*pow(c,vec3(1.0/2.4))-0.055, step(vec3(0.0031308),c)); }
   float b2(vec2 v){ return mod(2.0*v.x+3.0*v.y,4.0); }
   float bayer(vec2 p){ return (4.0*b2(mod(floor(p),2.0)) + b2(mod(floor(p/2.0),2.0)))/16.0; }
   void main(){
-    vec3 c = toSRGB(texture2D(tColor,vUv).rgb);
+    vec2 px = 1.0/uRes, uv = vUv;
+    float d = lin(texture2D(tDepth,vUv).r);
+    if(uWob>0.0 && d>70.0){
+      // trip: far pixels breathe by whole pixels, near things (car, traffic, road ahead) stay put
+      vec2 w = uv + floor(vec2(sin(vUv.y*uRes.y*0.11+uT*2.0), cos(vUv.x*uRes.x*0.07+uT*1.6))*uWob*smoothstep(70.0,160.0,d)+0.5)*px;
+      float dw = lin(texture2D(tDepth,w).r);
+      if(dw>70.0){ uv = w; d = dw; }
+    }
+    vec3 c = toSRGB(texture2D(tColor,uv).rgb);
     if(uRaw>0.5){ gl_FragColor=vec4(c,1.0); return; }
-    vec2 px = 1.0/uRes;
-    float d  = lin(texture2D(tDepth,vUv).r);
-    float dl = lin(texture2D(tDepth,vUv-vec2(px.x,0.)).r);
-    float dr = lin(texture2D(tDepth,vUv+vec2(px.x,0.)).r);
-    float du = lin(texture2D(tDepth,vUv+vec2(0.,px.y)).r);
-    float dd = lin(texture2D(tDepth,vUv-vec2(0.,px.y)).r);
+    float dl = lin(texture2D(tDepth,uv-vec2(px.x,0.)).r);
+    float dr = lin(texture2D(tDepth,uv+vec2(px.x,0.)).r);
+    float du = lin(texture2D(tDepth,uv+vec2(0.,px.y)).r);
+    float dd = lin(texture2D(tDepth,uv-vec2(0.,px.y)).r);
     float mx = max(max(dl,dr),max(du,dd));
     float edge = (d<90.0 && (mx-d) > max(0.45, d*0.2)) ? 1.0 : 0.0;
     c = mix(c, c*vec3(0.22,0.18,0.32), edge);
@@ -263,7 +280,7 @@ function resize(){
   const aspect = innerWidth/innerHeight;
   H = RES[resIdx]; W = Math.round(H*aspect);
   renderer.setSize(W, H, false);
-  rt.setSize(W, H);
+  rt.setSize(W, H); tripRT[0].setSize(W, H); tripRT[1].setSize(W, H);
   postMat.uniforms.uRes.value.set(W, H);
   camera.aspect = aspect; camera.updateProjectionMatrix();
   $('bRes').textContent = 'Pikseli: ' + H + 'p';
@@ -286,6 +303,16 @@ function jellify(m){
       transformed.x += uJelly.x*hN*hN;
       transformed.z += uJelly.y*hN*hN;
       transformed.y *= 1.0 + uJelly.z*sin(transformed.z*2.4 + uJelly.w);`);
+  };
+  return m;
+}
+// trip: uniforms shared by the sky field, the ground and the breathing props
+const TU = { uT:{value:0}, uBeat:{value:0}, uPulse:{value:0}, uHype:{value:0}, uEnergy:{value:0.6}, uTreb:{value:0.2}, uLevel:{value:1}, uCycle:{value:0}, uBr:{value:0}, uBop:{value:0} };
+function tripify(m){   // props sway from the root up, like seaweed
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uT = TU.uT; sh.uniforms.uBr = TU.uBr;
+    sh.vertexShader = 'uniform float uT,uBr;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.xz += uBr*transformed.y*0.07*vec2(sin(uT*1.1 + transformed.y*0.5), cos(uT*0.9 + transformed.y*0.4));`);
   };
   return m;
 }
@@ -532,10 +559,10 @@ const road = new THREE.Mesh(new THREE.PlaneGeometry(14, ROAD_L).rotateX(-Math.PI
 road.position.set(0.4, 0, ROAD_Z); hwy.add(road);
 
 let grassTex;
-const grassMat = toon('#ffffff');
+const grassMat = toon('#ffffff'), grassMeshes = [];
 for (const side of [-1, 1]){
   const gm = new THREE.Mesh(new THREE.PlaneGeometry(200, ROAD_L).rotateX(-Math.PI/2), grassMat);
-  gm.position.set(side < 0 ? -6.6-100 : 7.4+100, -0.02, ROAD_Z); hwy.add(gm);
+  gm.position.set(side < 0 ? -6.6-100 : 7.4+100, -0.02, ROAD_Z); hwy.add(gm); grassMeshes.push(gm);
 }
 function makeGrass(a, b){
   if (grassTex) grassTex.dispose();
@@ -579,12 +606,26 @@ scroller(40, z => [
   { geo:poleG, mat:metal, m:M4(-7.0,4.5,z-20) }, { geo:armG, mat:metal, m:M4(-6.2,9,z-20) }, { geo:headG, mat:lampHead, m:M4(-5.5,8.9,z-20) },
 ]);
 const treeCone = new THREE.ConeGeometry(1.6, 4.5, 6), treeTrunk = new THREE.CylinderGeometry(0.18, 0.24, 1.4, 5);
-const treeMat = toon('#34503a'), treeMat2 = toon('#22362e'), trunkMat = toon('#47305e');
+const treeMat = tripify(toon('#34503a')), treeMat2 = tripify(toon('#22362e')), trunkMat = toon('#47305e');
 const treePattern = Array.from({ length:46 }, () => ({ x:(Math.random()<0.5?-1:1)*rand(11, 70), z:-rand(0,200), s:rand(0.7,1.6), t:Math.random()<0.5, r:rand(0,6) }));
-scroller(200, base => treePattern.flatMap(t => [
+const treeG = scroller(200, base => treePattern.flatMap(t => [
   { geo:treeCone, mat:t.t?treeMat:treeMat2, m:M4(t.x, 1.2+2.25*t.s, base+t.z, t.s,t.s,t.s, t.r) },
   { geo:treeTrunk, mat:trunkMat, m:M4(t.x, 0.7*t.s, base+t.z, t.s,t.s,t.s) },
 ]));
+// trip: giant spotted mushrooms along the road (only shown while the trip visuals are on)
+const stemG = new THREE.CylinderGeometry(0.45, 0.7, 4, 7).translate(0, 2, 0);
+const capG = new THREE.SphereGeometry(2.6, 10, 5, 0, Math.PI*2, 0, Math.PI/2).scale(1, 0.7, 1).translate(0, 3.6, 0);
+const spotTex = (base, spot) => canvasTex(32, 16, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0,0,w,h); g.fillStyle = spot;
+  for (const [x,y,r] of [[4,4,2],[13,9,3],[21,3,2],[27,10,2],[9,13,1],[18,13,2],[30,4,1]]){ g.fillRect(x-r, y-r+1, r*2, r*2-2); g.fillRect(x-r+1, y-r, r*2-2, r*2); }
+});
+const capA = tripify(toon('#ffffff', { map:spotTex('#c73040', '#ffffff') })), capB = tripify(toon('#ffffff', { map:spotTex('#ffffff', '#3a3548') })), stemM = tripify(toon('#c9c0cf'));
+const shroomPattern = Array.from({ length:22 }, () => { const s = rand(0.6, 2.4); return { x:(Math.random()<0.5?-1:1)*(9.5 + 1.6*s + rand(0, 45)), z:-rand(0,200), s, t:Math.random()<0.5, r:rand(0,6) }; });
+const shroomG = scroller(200, base => shroomPattern.flatMap(t => [
+  { geo:capG, mat:t.t?capA:capB, m:M4(t.x, 0, base+t.z, t.s,t.s,t.s, t.r) },
+  { geo:stemG, mat:stemM, m:M4(t.x, 0, base+t.z, t.s,t.s,t.s) },
+]));
+shroomG.visible = false;
 // overpass + green motorway sign gantry
 const deckG = new THREE.BoxGeometry(44, 1.3, 8), pillarG = new THREE.BoxGeometry(0.9, 6, 0.9), railG = new THREE.BoxGeometry(44, 0.5, 0.2);
 scroller(520, z => [
@@ -603,7 +644,7 @@ scroller(520, z => [
   { geo:gPostG, mat:metal, m:M4(-6.9,3.75,z-410.1) }, { geo:gPostG, mat:metal, m:M4(7.9,3.75,z-410.1) },
 ]);
 // far mountains + sun
-const mountMat = toon('#6b3f7a', { fog:false, flatShading:true });
+const mountMat = tripify(toon('#6b3f7a', { fog:false, flatShading:true }));
 const mountains = new THREE.Group(); scene.add(mountains);
 for (let i=0;i<16;i++){
   const h = rand(30, 85), m = new THREE.Mesh(new THREE.ConeGeometry(rand(40,80), h, 5), mountMat);
@@ -617,18 +658,29 @@ const CORE = ['#0d0b1a','#1a1a26','#3a3548','#534c62','#726a80','#9a91a5','#c9c0
 const MODES = [
   { name:'Zalazak', env:['#1c1530','#2e2245','#47305e','#6b3f7a','#9a4f8a','#d0628a','#f08a8a','#f5a46a','#ffc87a','#ffe7a8','#fff6dd','#22362e','#34503a','#2a3a6a','#4a6aa8'],
     sky:['#2e2245','#6b3f7a','#d0628a','#f5a46a','#ffc87a'], fog:'#e8957a', near:40, far:330, hemi:['#ffd0b0','#47305e',1.5], dir:['#ffe0b0',2.3],
-    mount:'#6b3f7a', grass:['#34503a','#2c4634'], sun:'synth', night:false },
+    mount:'#6b3f7a', grass:['#34503a','#2c4634'], sun:'synth', night:false,
+    trip:['#2e2245','#6b3f7a','#d0628a','#f5a46a','#ffe7a8','#f08a8a','#9a4f8a','#2a3a6a'], gtrip:['#22362e','#34503a','#47305e','#2a3a6a','#6b3f7a','#34503a'] },
   { name:'Dan', env:['#1e2c4a','#2a3a6a','#4a6aa8','#6a8ab0','#8ab4e0','#cfe6f5','#eef7ff','#22362e','#34503a','#4f8a3a','#7aa84a','#c8b07a','#ffe7a8','#fff6dd','#e0d0b0'],
     sky:['#4a6aa8','#6a8ab0','#8ab4e0','#cfe6f5','#eef7ff'], fog:'#cfe6f5', near:50, far:360, hemi:['#ffffff','#4a6a3a',1.6], dir:['#fff6dd',2.6],
-    mount:'#6a8ab0', grass:['#4f8a3a','#447a33'], sun:'day', night:false },
+    mount:'#6a8ab0', grass:['#4f8a3a','#447a33'], sun:'day', night:false,
+    trip:['#2a3a6a','#4a6aa8','#8ab4e0','#eef7ff','#ffe7a8','#c8b07a','#7aa84a','#4f8a3a'], gtrip:['#34503a','#4f8a3a','#7aa84a','#c8b07a','#4a6aa8','#22362e'] },
   { name:'Noć', env:['#06060f','#0f0f22','#1c1530','#2e2245','#47305e','#2a3a6a','#4a6aa8','#8ab4e0','#ff6ad5','#6af0ff','#ffe7a8','#fff6dd','#ffc87a','#16241e','#22362e'],
     sky:['#06060f','#0f0f22','#1c1530','#2e2245','#47305e'], fog:'#1c1530', near:20, far:240, hemi:['#7a7ac8','#0d0b1a',0.7], dir:['#8ab4e0',0.7],
-    mount:'#1c1530', grass:['#16241e','#1a2a22'], sun:'moon', night:true },
+    mount:'#1c1530', grass:['#16241e','#1a2a22'], sun:'moon', night:true,
+    trip:['#0f0f22','#2e2245','#47305e','#ff6ad5','#2a3a6a','#4a6aa8','#6af0ff','#1c1530'], gtrip:['#16241e','#22362e','#1c1530','#2e2245','#2a3a6a','#47305e'] },
+  { name:'Gljive', env:['#1a0b2e','#3b1466','#6a1fb0','#b02fd0','#ff4fd8','#ff8a3c','#ffd23c','#fff6dd','#3cf0c8','#22b8ff','#2a4bd0','#14245e','#1e6b4a','#2f9a5a','#ffb0e0'],
+    sky:['#1a0b2e','#3b1466','#6a1fb0','#b02fd0','#ff4fd8'], fog:'#b02fd0', near:40, far:330, hemi:['#ffc0f0','#3b1466',1.5], dir:['#ffe0c0',2.2],
+    mount:'#6a1fb0', grass:['#1e6b4a','#2f9a5a'], sun:'synth', night:false,
+    trip:['#3b1466','#6a1fb0','#b02fd0','#ff4fd8','#ff8a3c','#ffd23c','#3cf0c8','#2a4bd0'], gtrip:['#1e6b4a','#2f9a5a','#14245e','#3b1466','#6a1fb0','#2a4bd0'] },
+  { name:'Kiselina', env:['#0a0618','#1a0f3a','#2f1a6a','#5a2ad0','#a040ff','#ff3ca0','#ff6a3c','#ffe03c','#e8ff5a','#3cffb0','#18c8e0','#1870d0','#fff6dd','#10301e','#184a2a'],
+    sky:['#0a0618','#1a0f3a','#2f1a6a','#5a2ad0','#a040ff'], fog:'#2f1a6a', near:25, far:260, hemi:['#b0a0ff','#0a0618',0.9], dir:['#3cffb0',0.9],
+    mount:'#1a0f3a', grass:['#10301e','#184a2a'], sun:'moon', night:true,
+    trip:['#1a0f3a','#5a2ad0','#ff3ca0','#ffe03c','#8fdc4a','#3cffb0','#18c8e0','#1870d0'], gtrip:['#10301e','#184a2a','#1a0f3a','#2f1a6a','#1870d0','#5a2ad0'] },
 ];
 const hemi = new THREE.HemisphereLight('#fff', '#000', 1); scene.add(hemi);
 const dirL = new THREE.DirectionalLight('#fff', 2); dirL.position.set(-6, 10, 9); scene.add(dirL);
 const headL = new THREE.SpotLight('#fff6dd', 0, 70, 0.55, 0.4, 1);
-let modeIdx = 0;
+let modeIdx = 0, skyTex = null, sunBase = 1;
 function sunTex(kind){
   return canvasTex(128, 128, (g, w, h) => {
     if (kind === 'synth'){
@@ -647,8 +699,8 @@ function applyMode(i){
   const pal = [...CORE, ...m.env];
   pal.forEach((hx, k) => { const n = parseInt(hx.slice(1), 16); postMat.uniforms.uPal.value[k].set((n>>16&255)/255, (n>>8&255)/255, (n&255)/255); });
   postMat.uniforms.uPalN.value = pal.length;
-  if (scene.background) scene.background.dispose();
-  scene.background = canvasTex(4, 128, (g, w, h) => {
+  if (skyTex) skyTex.dispose();
+  skyTex = canvasTex(4, 128, (g, w, h) => {
     const gr = g.createLinearGradient(0,0,0,h); m.sky.forEach((c,k) => gr.addColorStop(k/(m.sky.length-1)*0.62, c)); gr.addColorStop(1, m.sky[m.sky.length-1]);
     g.fillStyle = gr; g.fillRect(0,0,w,h);
   });
@@ -659,12 +711,247 @@ function applyMode(i){
   makeGrass(m.grass[0], m.grass[1]);
   if (sunMat.map) sunMat.map.dispose();
   sunMat.map = sunTex(m.sun); sunMat.needsUpdate = true;
-  sun.scale.setScalar(m.sun === 'synth' ? 1 : 0.6);
+  sunBase = m.sun === 'synth' ? 1 : 0.6; sun.scale.setScalar(sunBase);
   lampHead.color.set(m.night ? '#ffe7a8' : '#9a91a5');
   headL.intensity = m.night ? 60 : 0;
   lampPools.visible = m.night; dirtMat.color.set(m.grass[1]);
   tailMat.color.set(m.night ? '#ff5a4a' : '#c73040');
   $('bPal').textContent = 'Paleta: ' + m.name;
+  m.trip.forEach((c, k) => skyRamp[k].set(c)); skyMat.uniforms.uRampN.value = m.trip.length;
+  m.gtrip.forEach((c, k) => groundRamp[k].set(c)); groundTripMat.uniforms.uRampN.value = m.gtrip.length;
+  groundTripMat.uniforms.uRing.value.set(m.trip[4]); capB.color.set(m.trip[3]);
+  trip.base.set(m.fog); trip.fog.set(m.fog);
+  applyTrip();
+}
+
+// ================= TRIP: beat-synced psychedelic sky, ground and props =================
+// A field pass writes one number per pixel (a position on a colour ramp) from two "visions" that
+// melt into each other, plus feedback of its own previous frame. Sky and ground then turn that
+// number into palette colours with ordered dither, so it stays pixel art at 240p / 360p.
+// Motion runs on the beat clock: rings, arms and the colour cycle advance one step per beat.
+const VIS = ['tunel','spirala','kaleido','lava','moire','sah','oci','warp'], V_WARP = 7;
+const TRIP_LV = ['OFF','Blago','Jako'];
+const trip = { level:2, a:0, b:2, mix:0, phase:'hold', bars:4, dur:8, acc:0, pf:0, nb:0, hot:false, cur:0, manual:0, lock:false, fog:new THREE.Color(), base:new THREE.Color() };
+try { const v = localStorage.getItem('zaza-trip'); if (v !== null) trip.level = clamp(+v|0, 0, 2); } catch(e){}
+const tripLevel = () => mode === 'trip' ? 2 : trip.level;
+const TRIP_GLSL = `
+uniform float uT,uBeat,uPulse,uHype,uEnergy,uTreb,uLevel,uCycle,uBop;
+float tHash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float tNoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(tHash(i),tHash(i+vec2(1.,0.)),f.x), mix(tHash(i+vec2(0.,1.)),tHash(i+vec2(1.,1.)),f.x), f.y); }
+float tFbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*tNoise(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }
+float tB2(vec2 v){ return mod(2.0*v.x+3.0*v.y,4.0); }
+float tBayer(vec2 p){ return (4.0*tB2(mod(floor(p),2.0)) + tB2(mod(floor(p/2.0),2.0)) + 0.5)/16.0; }`;
+const TRIP_RAMP = `
+uniform vec3 uRamp[8]; uniform float uRampN;
+vec3 rampCol(float x, vec2 fc){ float i=floor(x), fr=x-i; if(smoothstep(0.45,1.0,fr) > tBayer(fc)) i+=1.0; return uRamp[int(mod(i,uRampN))]; }`;
+const TRIP_RAY = `
+uniform mat3 uCamRot; uniform float uTan,uAspect;
+vec3 rayDir(vec2 uv){ vec2 n=uv*2.0-1.0; return normalize(uCamRot*vec3(n.x*uTan*uAspect, n.y*uTan, -1.0)); }`;
+const FSQ = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
+const camU = { uCamRot:{value:new THREE.Matrix3()}, uTan:{value:0.466}, uAspect:{value:16/9} };
+const fieldMat = new THREE.ShaderMaterial({
+  uniforms:{ ...TU, ...camU, uPrev:{value:null}, uMix:{value:0}, uSeg:{value:6}, uArms:{value:3}, uFb:{value:0.3}, uZoom:{value:1}, uA:{value:0}, uB:{value:2}, uVP:{value:new THREE.Vector2(0.5,0.5)} },
+  depthTest:false, depthWrite:false, vertexShader:FSQ,
+  fragmentShader:TRIP_GLSL + TRIP_RAY + `
+  uniform sampler2D uPrev; uniform float uMix,uSeg,uArms,uFb,uZoom; uniform int uA,uB; uniform vec2 uVP; varying vec2 vUv;
+  // a = angle around the direction of travel, lr = log-polar distance from it (-inf dead ahead), p = flat dome coords
+  float vTunel(float a, float lr){
+    float u = a/6.2832*12.0 + lr*1.8*sin(uT*0.13), v = lr*2.2 - uBeat;
+    return fract(v*0.125 + mod(floor(u)+floor(v),2.0)*0.5);
+  }
+  float vSpirala(float a, float lr){
+    float zone = floor(lr*0.7 + 0.5*sin(uT*0.1) + 3.0), sg = mod(zone,2.0)*2.0-1.0;
+    return fract(a/6.2832*uArms + sg*(lr*1.1 - uBeat*0.5) + zone*0.31);
+  }
+  float vKaleido(float a, float lr){
+    float sg = 3.14159/uSeg, a2 = abs(mod(a, 2.0*sg) - sg);
+    vec2 q = vec2(cos(a2), sin(a2))*min(exp(lr), 6.0)*4.0;
+    q += 0.3*vec2(sin(q.y*3.0+uT*0.4), cos(q.x*3.0-uT*0.3));
+    return fract(tFbm(q*1.6 + vec2(uT*0.1,0.0))*1.5 + length(q)*0.5 - uBeat*0.25 + 0.12*sin(q.x*7.0)*sin(q.y*7.0));
+  }
+  float vLava(vec2 p){
+    vec2 q = p*1.8 + vec2(0.0, uT*0.12);
+    vec2 w = vec2(tFbm(q+uT*0.07), tFbm(q+vec2(5.2,1.3)-uT*0.05));
+    return fract(tFbm(q + 2.5*w)*2.5 + uBeat*0.125);
+  }
+  float vMoire(vec2 p){
+    vec2 c1 = 0.35*vec2(sin(uT*0.21), cos(uT*0.17)), c2 = 0.35*vec2(cos(uT*0.19+2.0), sin(uT*0.23+1.0));
+    float m = sin(length(p-c1)*34.0 - uBeat*3.14159), n = sin(length(p-c2)*34.0 + uBeat*1.5708);
+    return fract(0.5*step(0.0, m*n) + 0.1*(m+n) + length(p)*0.3 - uBeat*0.0625);
+  }
+  float vSah(vec3 d){
+    vec2 q = d.xz/max(abs(d.y), 0.05), o = vec2(0.0,-5.0), c = q - o;
+    q = o + c/(1.0 + 0.6*uPulse*exp(-dot(c,c)*0.03));
+    q.y -= uBeat*1.5; q.x += 0.4*sin(q.y*1.5708 + uT*0.6);
+    float chk = mod(floor(q.x*0.6)+floor(q.y*0.6), 2.0);
+    return fract(mix(0.3, chk*0.5 + 0.04*length(c), smoothstep(0.06,0.3,abs(d.y))) + uT*0.01);
+  }
+  float vOci(vec2 p){
+    vec2 g = p*4.0 + vec2(0.0, uT*0.08);
+    float row = floor(g.y); g.x += 0.5*mod(row,2.0);
+    vec2 id = vec2(floor(g.x), row), l = fract(g)-0.5;
+    float h = tHash(id);
+    float open = 0.05 + 0.3*clamp(0.5 - 0.6*uBop*(h < 0.5 ? 1.0 : -1.0), 0.0, 1.0);   // half blink on the beat, half on the off-beat
+    if(abs(l.y) < open*sqrt(max(0.0, 1.0-l.x*l.x/0.2))){
+      float rr = length(l - 0.08*vec2(sin(uT*0.7+h*9.0), cos(uT*0.5+h*5.0)));
+      return rr < 0.07 ? 0.0 : (rr < 0.2 ? fract(0.5 + rr*6.0 - uBeat*0.25) : 0.9);
+    }
+    return fract(h*0.3 + 0.25 + 0.1*sin(l.x*12.0+uT));
+  }
+  float vWarp(float a, float lr){
+    vec2 e = vec2(cos(a), sin(a));
+    return fract(lr*(0.5+0.8*tNoise(e*7.0+3.0)) - uBeat*0.75 - uT*0.3 + tNoise(e*19.0)*2.0);
+  }
+  float vis(int k, vec3 d, float a, float lr, vec2 p){
+    if(k==0) return vTunel(a,lr); if(k==1) return vSpirala(a,lr); if(k==2) return vKaleido(a,lr); if(k==3) return vLava(p);
+    if(k==4) return vMoire(p); if(k==5) return vSah(d); if(k==6) return vOci(p); return vWarp(a,lr);
+  }
+  void main(){
+    vec3 d = rayDir(vUv);
+    float a = atan(d.y, d.x);
+    float lr = log(max(tan(acos(clamp(-d.z,-1.0,1.0))*0.5), 0.004));
+    vec2 p = d.xy/(1.06 - d.z)*2.0; p /= 1.0 + 0.12*dot(p,p);
+    // one slow warp shared by both visions, so they bend together
+    p *= 1.0 - 0.07*uBop;                                   // the whole dome squashes and stretches with the car
+    p += uLevel*(0.05+0.05*uTreb)*(1.0+0.5*uBop)*vec2(sin(p.y*5.0+uT*0.5), cos(p.x*5.0-uT*0.4));
+    a += uLevel*0.18*sin(lr*2.0+uT*0.3);
+    lr += uLevel*0.12*sin(a*3.0+uT*0.2) - 0.1*uBop;
+    float f = vis(uA,d,a,lr,p);
+    if(uMix > 0.001){
+      // melt: B grows as blobs and drips down from the top inside A, and the two interfere half-way
+      float fb = vis(uB,d,a,lr,p);
+      float m = tFbm(p*2.5+vec2(0.0,uT*0.2))*0.6 + tNoise(vec2(p.x*8.0,3.0))*0.3 + clamp(0.5-p.y*0.4,0.0,1.0)*0.2;
+      f = fract(mix(f, fb, smoothstep(-0.08,0.08, uMix*1.3 - 0.1 - m)) + 0.5*sin(3.14159*uMix)*f*fb);
+    }
+    // feedback: the previous frame, pushed outwards from the vanishing point, echoes into this one
+    float ra = 0.012*sin(uT*0.37)*uLevel, z = 1.0 - uZoom*(0.02 + 0.03*uPulse);
+    vec2 q = (vUv - uVP)*vec2(uAspect,1.0);
+    q = mat2(cos(ra),-sin(ra),sin(ra),cos(ra))*q/vec2(uAspect,1.0)*z;
+    float pf = texture2D(uPrev, uVP+q).r;
+    f = fract(f + (fract(pf - f + 0.5) - 0.5)*uFb);
+    gl_FragColor = vec4(f, 0.0, 0.0, 1.0);
+  }`
+});
+const tripScene = new THREE.Scene(); tripScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), fieldMat));
+const skyRamp = Array.from({ length:8 }, () => new THREE.Color()), groundRamp = Array.from({ length:8 }, () => new THREE.Color());
+const skyMat = new THREE.ShaderMaterial({
+  uniforms:{ ...TU, ...camU, tField:{value:null}, uRamp:{value:skyRamp}, uRampN:{value:8}, uHaze:{value:trip.fog} },
+  depthTest:false, depthWrite:false, vertexShader:FSQ,
+  fragmentShader:TRIP_GLSL + TRIP_RAMP + TRIP_RAY + `
+  uniform sampler2D tField; uniform vec3 uHaze; varying vec2 vUv;
+  void main(){
+    vec3 c = rampCol(texture2D(tField,vUv).r*uRampN + uCycle, gl_FragCoord.xy);
+    float y = rayDir(vUv).y;                         // dithered haze band on the horizon, same colour as the fog
+    if(y < 0.0 || exp(-y*16.0)*1.1 > tBayer(gl_FragCoord.xy) + 0.25) c = uHaze;
+    gl_FragColor = vec4(c,1.0);
+  }`
+});
+const skyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2,2), skyMat);
+skyQuad.frustumCulled = false; skyQuad.renderOrder = -1; skyQuad.visible = false; scene.add(skyQuad);
+const groundTripMat = new THREE.ShaderMaterial({
+  uniforms:{ ...TU, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uRamp:{value:groundRamp}, uRampN:{value:6}, uRing:{value:new THREE.Color()},
+    uDist:{value:0}, uShock:{value:0}, uShockA:{value:0}, uCar:{value:new THREE.Vector2()} },
+  fog:true,
+  vertexShader:`varying vec3 vW;
+  #include <fog_pars_vertex>
+  void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vW = wp.xyz; vec4 mvPosition = viewMatrix*wp; gl_Position = projectionMatrix*mvPosition;
+    #include <fog_vertex>
+  }`,
+  fragmentShader:TRIP_GLSL + TRIP_RAMP + `
+  uniform float uDist,uShock,uShockA; uniform vec2 uCar; uniform vec3 uRing; varying vec3 vW;
+  #include <fog_pars_fragment>
+  void main(){
+    vec2 q = vec2(vW.x, vW.z - uDist);
+    float dc = length(vW.xz - uCar), lod = 1.0 - smoothstep(40.0,130.0,dc);     // drop fine detail far away (no shimmer)
+    float bend = sin(q.y*0.021 + uT*0.25)*9.0 + sin(q.y*0.0083 - uT*0.17)*20.0;
+    float sx = (q.x + bend*uLevel)*0.05;
+    float chk = mod(floor(sx*2.0) + floor(q.y*0.1), 2.0);
+    float f = sx + 0.25*chk*lod + 0.6*lod*tFbm(q*0.05 + uT*0.05) + uBeat*0.125;
+    vec3 c = rampCol(fract(f)*uRampN, gl_FragCoord.xy);
+    // a ring runs out from the car on every beat
+    if((1.0 - abs(dc - uShock)/(1.2 + uShock*0.05))*uShockA > tBayer(gl_FragCoord.xy)*0.9) c = uRing;
+    gl_FragColor = vec4(c,1.0);
+    #include <fog_fragment>
+  }`
+});
+const tmpC = new THREE.Color(), tmpV = new THREE.Vector3();
+function applyTrip(){
+  const lv = tripLevel(), on = lv > 0;
+  TU.uLevel.value = lv === 2 ? 1 : 0.5; TU.uBr.value = on ? TU.uLevel.value : 0;
+  skyQuad.visible = on; scene.background = on ? null : skyTex;
+  for (const g of grassMeshes) g.material = on ? groundTripMat : grassMat;
+  dirtMesh.material = on ? groundTripMat : dirtMat;
+  shroomG.visible = on;
+  if (!on){
+    scene.fog.color.set(MODES[modeIdx].fog); treeG.scale.y = shroomG.scale.y = mountains.scale.y = 1;
+    sun.scale.setScalar(sunBase); postMat.uniforms.uWob.value = 0;
+  }
+  $('bTrip').textContent = 'Trip: ' + TRIP_LV[trip.level];
+}
+function cycleTrip(){
+  trip.level = (trip.level + 1) % 3; try { localStorage.setItem('zaza-trip', trip.level); } catch(e){}
+  applyTrip(); popup('TRIP: ' + TRIP_LV[trip.level].toUpperCase(), '#ff6ad5');
+}
+function tripNext(v, beats = 8){
+  let b = v; while (b == null || b === trip.a) b = Math.random()*V_WARP|0;     // warp is kept for the drop
+  trip.b = b; trip.mix = 0; trip.dur = beats; trip.phase = 'melt';
+}
+function tripTick(n){     // one call per beat of the trip's own counter (same phase as the car's pump)
+  if (trip.lock || n % 4 !== 0) return;
+  if (n % 8 === 0){ fieldMat.uniforms.uSeg.value = [3,4,5,6,8][Math.random()*5|0]; fieldMat.uniforms.uArms.value = 1 + (Math.random()*5|0); }
+  if (trip.phase === 'hold' && --trip.bars <= 0) tripNext();
+  if (mode === 'trip' && state === 'play' && n % 32 === 0 && n > 0){ cycleCam(); camSnap = true; }
+}
+function tripUpdate(dt){
+  const lv = tripLevel(); if (!lv) return;
+  const L = TU.uLevel.value, fu = fieldMat.uniforms, gu = groundTripMat.uniforms;
+  // Everything moves on the beat phase the car pumps on (beatPhase), never on free-running time.
+  // acc = unwrapped beat count; its fraction is always exactly that phase.
+  const f = beatPhase(); let df = f - trip.pf; df -= Math.round(df); trip.pf = f; trip.acc += df;
+  const nb = Math.floor(trip.acc + 1e-6);
+  if (nb > trip.nb){ trip.nb = nb; tripTick(nb); }
+  // the car's pump wave: -1 at the beat (squash), +1 half-way (stretch), harder on the downbeat
+  const d = Math.min(f, 1 - f), wave = 0.6*-Math.cos(2*Math.PI*f) + 0.4*(1 - 2*Math.exp(-((d/0.1)**2)));
+  const bop = -wave*clamp(clock.amp/0.1, 0.4, 1.6);
+  // motion is fastest through the beat and nearly rests half-way, so steps land with the bop
+  const bt = Math.round(trip.acc - f) + f + 0.85*Math.sin(2*Math.PI*f)/(2*Math.PI);
+  TU.uT.value = bt*0.5; TU.uBeat.value = bt % 4096; TU.uCycle.value = TU.uBeat.value*0.5;
+  TU.uBop.value = bop; TU.uPulse.value = Math.max(0, -wave);
+  TU.uHype.value = hype; TU.uEnergy.value = clock.energy; TU.uTreb.value = audio.buf ? audio.treb : 0.2;
+  const hot = hype > 0.55;                                                        // the drop: jump into the warp
+  if (hot && !trip.hot && !trip.lock && trip.a !== V_WARP && trip.b !== V_WARP) tripNext(V_WARP, 2);
+  trip.hot = hot;
+  if (trip.phase === 'melt' && (trip.mix += Math.max(0, df)/trip.dur) >= 1){
+    trip.a = trip.b; trip.mix = 0; trip.phase = 'hold'; trip.bars = trip.a === V_WARP ? 2 : 4 + (Math.random()*3|0);
+  }
+  fu.uA.value = trip.a; fu.uB.value = trip.b; fu.uMix.value = trip.mix;
+  fu.uFb.value = L*(0.16 + 0.2*hype + 0.12*Math.sin(Math.PI*trip.mix));          // short echoes: long ones lag behind the beat
+  gu.uDist.value = mode === 'drift' ? 0 : dist;
+  gu.uCar.value.set(zaza.root.position.x, zaza.root.position.z);
+  gu.uShock.value = f*70; gu.uShockA.value = (1 - f)*L*clamp(clock.amp*6, 0.3, 1);
+  // fog and horizon haze drift with the colour cycle, so the whole world tints along
+  const m = MODES[modeIdx];
+  tmpC.set(m.trip[(Math.floor(TU.uCycle.value) + 3) % m.trip.length]).lerp(trip.base, 1 - 0.45*L);
+  trip.fog.lerp(tmpC, Math.min(1, dt*2)); scene.fog.color.copy(trip.fog);
+  treeG.scale.y = shroomG.scale.y = 1 + pump*0.6*L; mountains.scale.y = 1 + pump*0.25*L;
+  sun.scale.setScalar(sunBase*(1 + bop*0.07*L));
+  postMat.uniforms.uWob.value = lv === 2 ? 1 + 2*hype : 0; postMat.uniforms.uT.value = TU.uT.value;
+}
+function tripRender(){
+  if (!tripLevel()) return;
+  camera.updateMatrixWorld();
+  camU.uCamRot.value.setFromMatrix4(camera.matrixWorld);
+  camU.uTan.value = Math.tan(camera.fov*Math.PI/360); camU.uAspect.value = camera.aspect;
+  const fu = fieldMat.uniforms;
+  camera.getWorldDirection(tmpV);
+  if (tmpV.z < -0.2){            // looking down the road: echoes fly out of the vanishing point
+    tmpV.set(camera.position.x, camera.position.y, camera.position.z - 1000).project(camera);
+    fu.uVP.value.set(clamp(tmpV.x*0.5 + 0.5, -0.5, 1.5), clamp(tmpV.y*0.5 + 0.5, -0.5, 1.5)); fu.uZoom.value = 1;
+  } else { fu.uVP.value.set(0.5, 0.5); fu.uZoom.value = tmpV.z > 0.2 ? -1 : 0; }
+  fu.uPrev.value = tripRT[1 - trip.cur].texture;
+  renderer.setRenderTarget(tripRT[trip.cur]); renderer.render(tripScene, postCam);
+  skyMat.uniforms.tField.value = tripRT[trip.cur].texture; trip.cur ^= 1;
 }
 
 // ================= player + traffic setup =================
@@ -780,7 +1067,7 @@ function updateSploink(dt, latA, lean){
 }
 
 // ================= audio + beat detection =================
-const audio = { ctx:null, an:null, data:null, src:null, buf:null, playing:false, hist:[], last:0, sEMA:0, lEMA:0.01, prevE:0 };
+const audio = { ctx:null, an:null, data:null, src:null, buf:null, playing:false, hist:[], last:0, sEMA:0, lEMA:0.01, prevE:0, treb:0.2 };
 let bpm = 120, metro = 0;
 function ensureCtx(){
   if (audio.ctx) return audio.ctx;
@@ -823,6 +1110,8 @@ function analyse(dt, now){
   audio.an.getByteFrequencyData(audio.data);
   let e = 0; for (let i=1;i<=7;i++) e += audio.data[i]; e /= 7*255;          // ~20-150 Hz bass
   let all = 0; for (let i=1;i<200;i++) all += audio.data[i]; all /= 199*255;
+  let tr = 0; for (let i=200;i<600;i++) tr += audio.data[i]; tr /= 400*255;      // hats / cymbals, for the trip shimmer
+  audio.treb += (clamp(tr*4, 0, 1) - audio.treb)*Math.min(1, dt*6);
   const h = audio.hist; h.push(e); if (h.length > 43) h.shift();
   const mean = h.reduce((a,b)=>a+b,0)/h.length;
   const variance = h.reduce((a,b)=>a+(b-mean)**2,0)/h.length;
@@ -847,7 +1136,7 @@ function startGame(){
     resetTraffic();
   }
   camSnap = true;
-  $('start').hidden = true; $('over').hidden = true; $('pause').hidden = true; $('tc').style.visibility = 'visible';
+  $('start').hidden = true; $('over').hidden = true; $('pause').hidden = true; $('tc').style.visibility = mode === 'trip' ? 'hidden' : 'visible';
 }
 function crash(t){
   state = 'crash'; game.crashT = 0; game.spin = (t.x > player.x ? 1 : -1) * 9;
@@ -917,7 +1206,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') toggleTurbo();
   if (e.code === 'KeyG') cycleDens();
   if (e.code === 'KeyB') tapTempo();
-  if (state === 'menu' && (e.code === 'Digit1' || e.code === 'Digit2')) setMode(e.code === 'Digit1' ? 'hwy' : 'drift');
+  if (state === 'menu' && ['Digit1','Digit2','Digit3'].includes(e.code)) setMode({ Digit1:'hwy', Digit2:'drift', Digit3:'trip' }[e.code]);
+  if (e.code === 'KeyV') cycleTrip();
   if (e.code === 'Enter'){ if (state === 'menu') $('go').click(); else if (state === 'over') startGame(); else if (state === 'pause') togglePause(); }
   if (e.code === 'KeyP') applyMode((modeIdx+1) % MODES.length);
   if (e.code === 'KeyR') cycleRes();
@@ -930,13 +1220,13 @@ const touches = new Map();
 canvas.addEventListener('pointerdown', e => { touches.set(e.pointerId, e.clientX < innerWidth/2 ? -1 : 1); });
 addEventListener('pointerup', e => touches.delete(e.pointerId));
 addEventListener('pointercancel', e => touches.delete(e.pointerId));
-function cycleRes(){ resIdx = (resIdx+1) % RES.length; resize(); }
+function cycleRes(){ resIdx = (resIdx+1) % RES.length; try { localStorage.setItem('zaza-res', resIdx); } catch(e){} resize(); }
 const CAMS = ['iza', 'bok', 'sprijeda'];
 let camMode = 0;
 function cycleCam(){ camMode = (camMode+1) % CAMS.length; $('bCam').textContent = 'Kamera: ' + CAMS[camMode]; }
 function toggleRaw(){ const r = postMat.uniforms.uRaw.value = 1 - postMat.uniforms.uRaw.value; $('bRaw').textContent = 'Filter: ' + (r ? 'OFF' : 'ON'); }
 $('bPal').onclick = () => applyMode((modeIdx+1) % MODES.length);
-$('bRes').onclick = cycleRes; $('bCam').onclick = cycleCam; $('bRaw').onclick = toggleRaw;
+$('bRes').onclick = cycleRes; $('bCam').onclick = cycleCam; $('bRaw').onclick = toggleRaw; $('bTrip').onclick = cycleTrip;
 $('bOpt').onclick = () => $('opts').classList.toggle('open');
 function cycleDens(){ if (mode === 'drift') return; densIdx = (densIdx+1) % DENS.length; density = DENS[densIdx][1]; $('bDens').textContent = 'Promet: ' + DENS[densIdx][0]; popup('PROMET: ' + DENS[densIdx][0].toUpperCase(), '#fff6dd'); }
 function toggleTurbo(){ if (mode === 'drift') return; turbo = !turbo; $('bTurbo').textContent = 'Turbo ∞: ' + (turbo ? 'ON' : 'OFF'); $('nlab').textContent = turbo ? 'NITRO ∞' : 'NITRO'; popup(turbo ? 'TURBO ∞' : 'TURBO OFF', turbo ? '#ffc87a' : '#fff6dd'); }
@@ -982,11 +1272,17 @@ const MODE_TXT = {
         keys:'PC: strelice / A D, Space nitro · Mobitel: drži lijevu ili desnu stranu ekrana, ⚡ za nitro' },
   drift:{ desc:'Industrijsko parkiralište, 2 minute. <b>Driftaj</b> oko otoka i čunjeva: bodovi su kut × brzina × trajanje, spojeni driftovi dižu combo. Drži velik kut <b>na beat</b> za ×2. Zid, čunj ili spin brišu combo.',
           keys:'PC: ↑ gas, ↓ kočnica, ← → upravljanje, Space ručna · Mobitel: lijeva / desna polovica ekrana, gas je sam, ✋ ručna' },
+  trip:{ desc:'Samo gledaj. Auto vozi sam kroz nebo koje se topi, vrti i mijenja <b>u ritmu pjesme</b>. Nema sudara, nema bodova, nema kraja. Ako ti dođe, uzmi volan.',
+         keys:'PC: strelice / A D volan, C kamera, P paleta, Esc pauza · Mobitel: lijeva / desna strana ekrana' },
 };
-const savedMode = () => { try { return localStorage.getItem('zaza-mode') === 'drift' ? 'drift' : 'hwy'; } catch(e){ return 'hwy'; } };
+const savedMode = () => { try { const v = localStorage.getItem('zaza-mode'); return v === 'drift' || v === 'trip' ? v : 'hwy'; } catch(e){ return 'hwy'; } };
+function goMenu(){
+  if (audio.ctx && audio.buf) audio.ctx.resume();
+  state = 'menu'; $('over').hidden = true; $('pause').hidden = true; $('start').hidden = false; $('tc').style.visibility = 'hidden'; setMode(mode);
+}
 function setMode(m){
   mode = m; try { localStorage.setItem('zaza-mode', m); } catch(e){}
-  hwy.visible = m === 'hwy'; arena.visible = m === 'drift';
+  hwy.visible = m !== 'drift'; arena.visible = m === 'drift';
   for (const b of document.querySelectorAll('#modeSel button')) b.classList.toggle('on', b.dataset.m === m);
   $('modeDesc').innerHTML = MODE_TXT[m].desc; $('modeKeys').innerHTML = MODE_TXT[m].keys;
   bN.textContent = m === 'drift' ? '✋ RUČNA' : '⚡ NITRO';
@@ -995,10 +1291,11 @@ function setMode(m){
   game.score = 0; game.combo = 0;
   if (m === 'drift'){ for (const t of traffic){ t.active = false; t.g.visible = false; } resetDrift(false); camYaw = Math.atan2(dcar.vx, dcar.vz); }
   else { Object.assign(player, { x:0, latV:0, latA:0, speed:120/3.6 }); zaza.root.position.set(0, 0, 0); zaza.root.rotation.set(0, 0, 0); autopilot.lane = 1; resetTraffic(); }
+  applyTrip();
   camSnap = true;
 }
 for (const b of document.querySelectorAll('#modeSel button')) b.onclick = () => setMode(b.dataset.m);
-$('toMenu').onclick = () => { state = 'menu'; $('over').hidden = true; $('start').hidden = false; $('tc').style.visibility = 'hidden'; setMode(mode); };
+$('toMenu').onclick = goMenu; $('pMenu').onclick = goMenu;
 const bN = $('bNitro');
 bN.addEventListener('pointerdown', e => { nitroHeld = true; bN.setPointerCapture(e.pointerId); });
 for (const ev of ['pointerup','pointercancel','lostpointercapture']) bN.addEventListener(ev, () => nitroHeld = false);
@@ -1022,6 +1319,7 @@ const AX = 52, AZ = 34;                      // inner half-size of the lot (m)
 const arena = new THREE.Group(); arena.visible = false; scene.add(arena);
 const solids = [], posts = [], cones = [];   // AABB colliders, static circles, knockable cones
 const dirtMat = toon('#34503a');
+let dirtMesh;
 const lampPools = new THREE.Group(); arena.add(lampPools);
 function inst(geo, mat, ms, parent = arena){
   const im = new THREE.InstancedMesh(geo, mat, ms.length); ms.forEach((m,i) => im.setMatrixAt(i, m)); parent.add(im); return im;
@@ -1053,7 +1351,7 @@ function inst(geo, mat, ms, parent = arena){
   });
   const lot = new THREE.Mesh(new THREE.PlaneGeometry(AX*2, AZ*2).rotateX(-Math.PI/2), toon('#ffffff', { map:lotTex }));
   arena.add(lot);
-  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI/2), dirtMat); dirt.position.y = -0.03; arena.add(dirt);
+  const dirt = dirtMesh = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI/2), dirtMat); dirt.position.y = -0.03; arena.add(dirt);
 
   // --- jersey barriers all around (alternating red / concrete), with a darker foot
   const barG = new THREE.BoxGeometry(3, 0.85, 0.6), footG = new THREE.BoxGeometry(3, 0.25, 0.9);
@@ -1441,17 +1739,22 @@ function update(rawDt){
   beatEl.style.opacity = 0.15 + beatFlash*0.85;
   beatEl.style.transform = `scale(${1 + beatFlash*0.6})`;
   hypeEl.style.opacity = hype > 0.55 ? 1 : 0;
+  tripUpdate(dt);
 }
 function updateHwy(dt, rawDt, playing){
   // input -> steering & speed
+  const tripM = mode === 'trip';     // watch mode: the car drives itself until you touch the wheel, nothing can hit you
   let steer = 0;
-  if (playing) steer = clamp(((keys.ArrowRight||keys.KeyD)?1:0) - ((keys.ArrowLeft||keys.KeyA)?1:0) + [...touches.values()].reduce((a,b)=>a+b,0), -1, 1);
-  else if (state === 'menu') steer = autopilot();
-  const base = (120 + Math.min(140, dist*0.018))/3.6;     // gets faster the further you go
+  if (playing){
+    steer = clamp(((keys.ArrowRight||keys.KeyD)?1:0) - ((keys.ArrowLeft||keys.KeyA)?1:0) + [...touches.values()].reduce((a,b)=>a+b,0), -1, 1);
+    if (tripM){ if (steer !== 0){ trip.manual = 1.5; autopilot.lane = null; } else if ((trip.manual -= dt) <= 0) steer = autopilot(); }
+  } else if (state === 'menu') steer = autopilot();
+  const base = tripM ? (140 + 40*hype)/3.6 : (120 + Math.min(140, dist*0.018))/3.6;     // gets faster the further you go
   if (playing){
     const up = keys.ArrowUp || keys.KeyW, down = keys.ArrowDown || keys.KeyS;
     game.nitroOn = (keys.Space || keys.ShiftLeft || keys.ShiftRight || nitroHeld) && game.nitro > 0.01;
-    if (turbo){ game.nitro = 1; game.turboUsed = true; }
+    if (tripM) game.nitro = 1;
+    else if (turbo){ game.nitro = 1; game.turboUsed = true; }
     else if (game.nitroOn) game.nitro = Math.max(0, game.nitro - dt*0.33);
     const target = base + (up ? 35/3.6 : 0) - (down ? 45/3.6 : 0) + (game.nitroOn ? 70/3.6 : 0);
     player.speed += (target - player.speed) * Math.min(1, dt*(down ? 2.5 : 1.4));
@@ -1475,9 +1778,9 @@ function updateHwy(dt, rawDt, playing){
   for (const w of zaza.wheels){ w.spin.rotation.x -= player.speed/0.30*dt; if (w.front) w.steer.rotation.y = -steer*0.3; }
 
   // traffic: density grows with distance
-  const want = Math.min(traffic.length, Math.floor((7 + dist/350)*density));
+  const want = tripM ? Math.round(6*density) : Math.min(traffic.length, Math.floor((7 + dist/350)*density));
   if (traffic.filter(t => t.active).length < want){ const free = traffic.find(t => !t.active); if (free) placeTraffic(free, true); }
-  const laneChance = 0.06 * (1 + dist/3000);
+  const laneChance = 0.06 * (tripM ? 1 : 1 + dist/3000);
   for (const t of traffic){
     if (!t.active) continue;
     t.z += (player.speed - t.speed) * dt;
@@ -1500,7 +1803,7 @@ function updateHwy(dt, rawDt, playing){
     t.g.position.set(t.x, 0, t.z);
     t.g.visible = camMode === 0 || camera.position.distanceTo(t.g.position) > 7;
     if (t.z > 30 || t.z < -430){ placeTraffic(t, true); continue; }
-    if (playing){
+    if (playing && !tripM){
       const dx = Math.abs(t.x - player.x), halfW = (1.69 + t.w)/2;
       if (Math.abs(t.z) < (3.9 + t.L)/2 + 0.5) t.minGap = Math.min(t.minGap, dx - halfW);
       if (dx < halfW*0.9 && Math.abs(t.z) < (3.9 + t.L)/2*0.92){ crash(t); break; }
@@ -1508,7 +1811,7 @@ function updateHwy(dt, rawDt, playing){
     }
   }
   // score
-  if (playing){
+  if (playing && !tripM){
     game.score += player.speed*dt*0.4*(1 + game.combo*0.25)*(game.nitroOn ? 2 : 1);
     if (game.combo > 0 && (game.comboT -= dt) <= 0) game.combo = 0;
   }
@@ -1547,6 +1850,7 @@ const spdEl = $('spd'), beatEl = $('beat'), hypeEl = $('hype'), scoreEl = $('sco
 function frame(now){
   const dt = Math.min(0.05, (now - last)/1000); last = now;
   if (!window.__zzFrozen) update(dt);
+  tripRender();
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
   requestAnimationFrame(frame);
@@ -1555,6 +1859,9 @@ resize(); applyMode(0); resetTraffic(); setMode(savedMode());
 window.__zz = {
   setCam:(m)=>{ camMode = m; }, freeze:(a)=>{ window.__fa = a; }, setMode, start:startGame, drift, marks:()=>markCount, playBuffer, ctx:()=>ensureCtx(),
   step:(n=1, dt=1/60)=>{ for (let i=0;i<n;i++) update(dt); },
+  trip:{ set:(v)=>Object.assign(trip, { a:v, b:v, mix:0, phase:'lock', lock:true }), mix:(a, b, v)=>Object.assign(trip, { a, b, mix:v, phase:'lock', lock:true }),
+    free:()=>Object.assign(trip, { lock:false, phase:'hold', bars:1 }), level:(n)=>{ trip.level = n; applyTrip(); }, pal:(i)=>applyMode(i), res:(i)=>{ resIdx = i; resize(); },
+    st:()=>({ level:tripLevel(), a:VIS[trip.a], b:VIS[trip.b], mix:+trip.mix.toFixed(2), phase:trip.phase, bars:trip.bars, beat:+TU.uBeat.value.toFixed(3), t:+TU.uT.value.toFixed(3), bop:+TU.uBop.value.toFixed(2), shock:+groundTripMat.uniforms.uShock.value.toFixed(1), cam:camMode }) },
   state:()=>({ state, mode, score:game.score, dist, near:game.near, passed:game.passed,
     beat:{ phase:+beatPhase().toFixed(3), period:+clock.period.toFixed(3), amp:+clock.amp.toFixed(3), squash:+sq.s.toFixed(3), sy:+zaza.bounce.scale.y.toFixed(3), y:zaza.bounce.position.y },
     drift:{ ...drift, x:+dcar.x.toFixed(1), z:+dcar.z.toFixed(1), kmh:Math.round(dcar.sp*3.6), angle:Math.round(dcar.beta*57.3), slide:dcar.slide, spin:dcar.spin > 0 } })
